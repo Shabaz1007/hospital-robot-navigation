@@ -1,0 +1,146 @@
+<?xml version="1.0"?>
+<!--
+  Simulation wrapper for the hospital robot.
+  Re-uses the CAD-derived URDF from hospital_robot_description UNCHANGED and adds:
+    * lidar_scan_link   - 2D LiDAR scan frame just above the CAD LiDAR cap (z = 1.21 m)
+    * depth_camera_link - forward depth camera at the CAD camera, tilted 20 deg down
+    * Gazebo Harmonic systems: DiffDrive, JointStatePublisher, LiDAR spin, sensors
+    * wheel / caster friction
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="hospital_robot">
+
+  <xacro:include filename="$(find hospital_robot_description)/urdf/hospital_robot.urdf"/>
+
+  <!-- ===================== extra sensor frames ===================== -->
+  <!-- CAD lidar_link is at the scan band (1.185 m) INSIDE the LiDAR housing mesh.
+       A GPU LiDAR placed there would hit its own housing, so the simulated beam
+       origin sits 2.5 cm higher, just above the cap. -->
+  <link name="lidar_scan_link"/>
+  <joint name="lidar_scan_joint" type="fixed">
+    <parent link="lidar_link"/>
+    <child link="lidar_scan_link"/>
+    <origin xyz="0 0 0.025" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Depth camera body frame (X forward), 1 cm in front of the CAD camera face,
+       pitched 20 deg down so it sees low obstacles (trolleys, beds) the high LiDAR misses. -->
+  <link name="depth_camera_link"/>
+  <joint name="depth_camera_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="depth_camera_link"/>
+    <origin xyz="0.01 0 0" rpy="0 0.349 0"/>
+  </joint>
+  <link name="depth_camera_optical_frame"/>
+  <joint name="depth_camera_optical_joint" type="fixed">
+    <parent link="depth_camera_link"/>
+    <child link="depth_camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <!-- ===================== contact / friction ===================== -->
+  <gazebo reference="left_wheel_link">
+    <mu1>1.0</mu1><mu2>1.0</mu2>
+  </gazebo>
+  <gazebo reference="right_wheel_link">
+    <mu1>1.0</mu1><mu2>1.0</mu2>
+  </gazebo>
+  <!-- casters roll/swivel freely: very low friction keeps them from fighting the drive wheels -->
+  <gazebo reference="front_caster_wheel_link">
+    <mu1>0.01</mu1><mu2>0.01</mu2>
+  </gazebo>
+  <gazebo reference="rear_caster_wheel_link">
+    <mu1>0.01</mu1><mu2>0.01</mu2>
+  </gazebo>
+
+  <!-- ===================== model-level systems ===================== -->
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>left_drive_joint</left_joint>
+      <right_joint>right_drive_joint</right_joint>
+      <wheel_separation>0.54</wheel_separation>
+      <wheel_radius>0.125</wheel_radius>
+      <odom_publish_frequency>30</odom_publish_frequency>
+      <topic>/cmd_vel</topic>
+      <odom_topic>/odom</odom_topic>
+      <tf_topic>/tf</tf_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_footprint</child_frame_id>
+    </plugin>
+
+    <!-- ground-truth pose (no wheel slip/drift), used only by the moving visitors -->
+    <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+      <odom_topic>/ground_truth/odom</odom_topic>
+      <odom_frame>gt_world</odom_frame>
+      <robot_base_frame>gt_robot</robot_base_frame>
+      <odom_publish_frequency>10</odom_publish_frequency>
+    </plugin>
+
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/joint_states</topic>
+    </plugin>
+
+  </gazebo>
+
+  <!-- ===================== 2D LiDAR ===================== -->
+  <gazebo reference="lidar_scan_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <gz_frame_id>lidar_scan_link</gz_frame_id>
+      <topic>/scan</topic>
+      <update_rate>10</update_rate>
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>0.20</min>
+          <max>12.0</max>
+          <resolution>0.01</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- ===================== depth (RGB-D) camera ===================== -->
+  <!-- publishes /depth_camera/image, /depth_camera/depth_image,
+       /depth_camera/points, /depth_camera/camera_info -->
+  <gazebo reference="depth_camera_link">
+    <sensor name="depth_camera" type="rgbd_camera">
+      <gz_frame_id>depth_camera_link</gz_frame_id>
+      <topic>/depth_camera</topic>
+      <update_rate>5</update_rate>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <camera>
+        <horizontal_fov>1.5184</horizontal_fov>
+        <image>
+          <width>160</width>
+          <height>120</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.15</near>
+          <far>6.0</far>
+        </clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+</robot>
