@@ -1,6 +1,6 @@
 # Autonomous Navigation Mobile Robot for Hospital Environments
 
-**Shabaz Ahmed** · BE Robotics and Artificial Intelligence major project · [Portfolio](https://shabaz1007.github.io) · [LinkedIn](https://www.linkedin.com/in/shabaz-ahmed-panther-dev)
+**Shabaz Ahmed** · MTech Industrial Automation And Robotics major project · [Portfolio](https://shabaz1007.github.io) · [LinkedIn](https://www.linkedin.com/in/shabaz-ahmed-panther-dev)
 
 A differential-drive mobile robot that drives itself between rooms of a simulated hospital, detecting and avoiding obstacles it has never seen before. Built with **ROS 2 Jazzy**, **Gazebo Harmonic** and **Nav2**.
 
